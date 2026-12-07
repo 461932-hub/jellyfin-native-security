@@ -34,7 +34,6 @@ internal sealed class AndroidTvImageFilter(ImageGrantProtector grants, IOptions<
             || !Guid.TryParse(user.FindFirst("Jellyfin-UserId")?.Value, out var userId) || userId.Equals(Guid.Empty)
             || !(string.Equals(client, "Jellyfin Android TV", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(client, "Jellyfin for Android TV", StringComparison.OrdinalIgnoreCase))
-            || user.FindFirst("Jellyfin-Version")?.Value != "0.19.10"
             || device is not { Length: > 0 and <= 128 } || token is not { Length: > 0 and <= 512 }
             || (!http.Request.IsHttps && !config.AllowInsecureHttpImages)
             || (config.AndroidTvImageDeviceIds is { Length: > 0 } ids && !ids.Contains(device, StringComparer.Ordinal))
@@ -47,6 +46,8 @@ internal sealed class AndroidTvImageFilter(ImageGrantProtector grants, IOptions<
             return;
         }
 
+        // TV clients pass image tags through as opaque strings. App updates do
+        // not change the image grant's authentication, device or media scope.
         // Serializing into a separate tree avoids modifying per-user or shared
         // native DTO dictionaries and retains Jellyfin's configured JSON shape.
         var tree = JsonSerializer.SerializeToNode(result.Value, result.Value.GetType(), json.Value.JsonSerializerOptions);

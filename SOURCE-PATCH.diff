@@ -72,9 +72,40 @@
 +  </ItemGroup>
 +
  </Project>
+--- a/Jellyfin.Server/Startup.cs
++++ b/Jellyfin.Server/Startup.cs
+@@ -1,3 +1,4 @@
++// Modified 2026-11-02 for the native media-security test fork; see SOURCE-PATCH.diff.
+ using System;
+ using System.Globalization;
+ using System.IO;
+@@ -9,6 +10,7 @@
+ using Emby.Server.Implementations.EntryPoints;
+ using Emby.Server.Implementations.Localization;
+ using Jellyfin.Api.Middleware;
++using Jellyfin.Api.Security;
+ using Jellyfin.Database.Implementations;
+ using Jellyfin.LiveTv.Extensions;
+ using Jellyfin.LiveTv.Recordings;
+@@ -78,6 +80,7 @@
+             services.AddCustomAuthentication();
+ 
+             services.AddJellyfinApiAuthorization();
++            services.AddNativeMediaSecurity(_configuration, _serverApplicationHost.SystemId);
+ 
+             var productHeader = new ProductInfoHeaderValue(
+                 _serverApplicationHost.Name.Replace(' ', '-'),
+@@ -229,6 +232,7 @@
+                 }
+ 
+                 mainApp.UseStaticFiles();
++                mainApp.UseNativeMediaCapabilities();
+                 mainApp.UseAuthentication();
+                 mainApp.UseJellyfinApiSwagger(_serverConfigurationManager);
+                 mainApp.UseQueryStringDecoding();
 --- /dev/null
 +++ b/Jellyfin.Api/Security/AndroidTvImageFilter.cs
-@@ -0,0 +1,234 @@
+@@ -0,0 +1,235 @@
 +// Native media hardening for the 12.4 test fork. GPL-2.0-or-later.
 +using System;
 +using System.Collections.Generic;
@@ -111,7 +142,6 @@
 +            || !Guid.TryParse(user.FindFirst("Jellyfin-UserId")?.Value, out var userId) || userId.Equals(Guid.Empty)
 +            || !(string.Equals(client, "Jellyfin Android TV", StringComparison.OrdinalIgnoreCase)
 +                || string.Equals(client, "Jellyfin for Android TV", StringComparison.OrdinalIgnoreCase))
-+            || user.FindFirst("Jellyfin-Version")?.Value != "0.19.10"
 +            || device is not { Length: > 0 and <= 128 } || token is not { Length: > 0 and <= 512 }
 +            || (!http.Request.IsHttps && !config.AllowInsecureHttpImages)
 +            || (config.AndroidTvImageDeviceIds is { Length: > 0 } ids && !ids.Contains(device, StringComparer.Ordinal))
@@ -124,6 +154,8 @@
 +            return;
 +        }
 +
++        // TV clients pass image tags through as opaque strings. App updates do
++        // not change the image grant's authentication, device or media scope.
 +        // Serializing into a separate tree avoids modifying per-user or shared
 +        // native DTO dictionaries and retains Jellyfin's configured JSON shape.
 +        var tree = JsonSerializer.SerializeToNode(result.Value, result.Value.GetType(), json.Value.JsonSerializerOptions);
@@ -1766,40 +1798,9 @@
 +    }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'src'] });
 +    setInterval(() => { const auth = session(); if (!auth || auth.key !== currentSession) reset(auth?.key || ''); }, 1000);
 +})();
---- a/Jellyfin.Server/Startup.cs
-+++ b/Jellyfin.Server/Startup.cs
-@@ -1,3 +1,4 @@
-+// Modified 2026-11-02 for the native media-security test fork; see SOURCE-PATCH.diff.
- using System;
- using System.Globalization;
- using System.IO;
-@@ -9,6 +10,7 @@
- using Emby.Server.Implementations.EntryPoints;
- using Emby.Server.Implementations.Localization;
- using Jellyfin.Api.Middleware;
-+using Jellyfin.Api.Security;
- using Jellyfin.Database.Implementations;
- using Jellyfin.LiveTv.Extensions;
- using Jellyfin.LiveTv.Recordings;
-@@ -78,6 +80,7 @@
-             services.AddCustomAuthentication();
- 
-             services.AddJellyfinApiAuthorization();
-+            services.AddNativeMediaSecurity(_configuration, _serverApplicationHost.SystemId);
- 
-             var productHeader = new ProductInfoHeaderValue(
-                 _serverApplicationHost.Name.Replace(' ', '-'),
-@@ -229,6 +232,7 @@
-                 }
- 
-                 mainApp.UseStaticFiles();
-+                mainApp.UseNativeMediaCapabilities();
-                 mainApp.UseAuthentication();
-                 mainApp.UseJellyfinApiSwagger(_serverConfigurationManager);
-                 mainApp.UseQueryStringDecoding();
 --- /dev/null
 +++ b/tests/Jellyfin.Api.Tests/Security/NativeMediaSecurityTests.cs
-@@ -0,0 +1,347 @@
+@@ -0,0 +1,397 @@
 +using System;
 +using System.Collections.Generic;
 +using System.Linq;
@@ -1834,9 +1835,13 @@
 +    private static readonly Guid ItemId = Guid.Parse("22222222222222222222222222222222");
 +
 +    [Theory]
-+    [InlineData(true)]
-+    [InlineData(false)]
-+    public async Task ImageFilter_ProtectsEveryMovieCoverOnAFullPage(bool wrapped)
++    [InlineData(true, "0.19.10")]
++    [InlineData(false, "0.19.10")]
++    [InlineData(true, "0.20.0")]
++    [InlineData(false, "0.20.0")]
++    [InlineData(true, "0.20.1")]
++    [InlineData(false, "0.20.1")]
++    public async Task ImageFilter_ProtectsEveryMovieCoverOnAFullPage(bool wrapped, string version)
 +    {
 +        // The TV grid asks for 100 movies at a time. A large cast in each entry
 +        // must not consume the image grants needed for later movie covers.
@@ -1863,7 +1868,7 @@
 +        Claim[] claims =
 +        [
 +            new Claim("Jellyfin-Client", "Jellyfin Android TV"),
-+            new Claim("Jellyfin-Version", "0.19.10"),
++            new Claim("Jellyfin-Version", version),
 +            new Claim("Jellyfin-DeviceId", Device),
 +            new Claim("Jellyfin-Token", NativeToken),
 +            new Claim("Jellyfin-UserId", UserId.ToString("N")),
@@ -1916,6 +1921,52 @@
 +            Assert.Equal(type, grant.Type);
 +            Assert.Equal(UserId, grant.UserId);
 +        }
++    }
++
++    [Theory]
++    [InlineData("unauthenticated")]
++    [InlineData("other-client")]
++    [InlineData("disabled")]
++    [InlineData("http-without-opt-in")]
++    [InlineData("other-device")]
++    [InlineData("missing-token")]
++    [InlineData("invalid-user")]
++    public async Task ImageFilter_AppUpdateDoesNotBypassAccessChecks(string scenario)
++    {
++        var movie = new BaseItemDto
++        {
++            Id = ItemId,
++            ImageTags = new Dictionary<ImageType, string> { [ImageType.Primary] = "original-poster" },
++        };
++        var result = new OkObjectResult(movie);
++        Claim[] claims =
++        [
++            new Claim("Jellyfin-Client", scenario == "other-client" ? "Other Client" : "Jellyfin Android TV"),
++            new Claim("Jellyfin-Version", "0.20.1"),
++            new Claim("Jellyfin-DeviceId", Device),
++            new Claim("Jellyfin-Token", scenario == "missing-token" ? string.Empty : NativeToken),
++            new Claim("Jellyfin-UserId", scenario == "invalid-user" ? Guid.Empty.ToString("N") : UserId.ToString("N")),
++        ];
++        var http = new DefaultHttpContext
++        {
++            User = new ClaimsPrincipal(new ClaimsIdentity(claims, scenario == "unauthenticated" ? null : "test")),
++        };
++        http.Request.Scheme = "http";
++        var config = new SecureMediaOptions
++        {
++            EnableAndroidTvImageCompatibility = scenario != "disabled",
++            AllowInsecureHttpImages = scenario != "http-without-opt-in",
++            AndroidTvImageDeviceIds = scenario == "other-device" ? ["different-tv"] : [],
++        };
++        ActionDescriptor descriptor = new ControllerActionDescriptor { ControllerTypeInfo = typeof(ItemsController).GetTypeInfo() };
++        var action = new ActionContext(http, new RouteData(), descriptor);
++        var controller = new object();
++        var context = new ResultExecutingContext(action, [], result, controller);
++        var filter = new AndroidTvImageFilter(new ImageGrantProtector(new Clock()), Options.Create(new JsonOptions()), new Monitor(config));
++        await filter.OnResultExecutionAsync(context, () => Task.FromResult(new ResultExecutedContext(action, [], result, controller)));
++
++        Assert.Same(movie, result.Value);
++        Assert.Equal("original-poster", movie.ImageTags[ImageType.Primary]);
 +    }
 +
 +    [Fact]

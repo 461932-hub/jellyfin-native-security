@@ -19,7 +19,7 @@ MEDIA_PATH = os.environ.get('NATIVE_IDENTITY_FIXTURE_MEDIA', '/Media')
 CHECKS = []
 
 
-def request(path, method='GET', data=None, token=None, device=LOGIN_DEVICE, expected=None, full_url=None):
+def request(path, method='GET', data=None, token=None, device=LOGIN_DEVICE, expected=None, full_url=None, version='0.19.10'):
     if full_url is not None:
         url = urlsplit(full_url)
         assert url.scheme == 'http' and url.hostname == '127.0.0.1' and url.port == 18099
@@ -28,7 +28,7 @@ def request(path, method='GET', data=None, token=None, device=LOGIN_DEVICE, expe
     if token or path == '/Users/AuthenticateByName':
         headers['Authorization'] = (
             'MediaBrowser Client="Jellyfin Android TV", Device="Synthetic CI TV", '
-            f'DeviceId="{device}", Version="0.19.10"'
+            f'DeviceId="{device}", Version="{version}"'
             + (', Token="' + token + '"' if token else ''))
     body = None
     if data is not None:
@@ -111,6 +111,32 @@ try:
     request(image_path, expected=401)
     request('/Items/' + item_id + '/Images/Backdrop' + image_query, expected=401)
     passed('A TV list cover loads with its own grant and refuses anonymous or mismatched requests')
+
+    for version in ('0.20.0', '0.20.1'):
+        updated_device = 'ci-tv-' + version
+        updated_token = api(
+            '/Users/AuthenticateByName', 'POST', {'Username': 'Native Identity CI', 'Pw': PASSWORD},
+            device=updated_device, version=version, expected=200)['AccessToken']
+        updated_query = urlencode({'recursive': 'true', 'includeItemTypes': 'Movie', 'searchTerm': 'Native Identity'})
+        try:
+            updated_items = api('/Items?' + updated_query, token=updated_token,
+                                device=updated_device, version=version, expected=200)['Items']
+            updated_item = next(value for value in updated_items if value['Id'] == item_id)
+            updated_tag = updated_item['ImageTags']['Primary']
+            assert updated_tag.startswith('mag5_'), 'Updated TV app did not receive a protected cover'
+            updated_image = image_path + '?' + urlencode({'tag': updated_tag})
+            _, updated_cover = request(updated_image, expected=200)
+            assert len(updated_cover) > 32
+            request(image_path, expected=401)
+            request('/Items/' + item_id + '/Images/Backdrop?' + urlencode({'tag': updated_tag}), expected=401)
+            request('/Sessions/Logout', 'POST', token=updated_token,
+                    device=updated_device, version=version, expected=204)
+            updated_token = None
+            request(updated_image, expected=401)
+            passed('Android TV ' + version + ' loads its scoped cover and rejects wrong-image and logged-out requests')
+        finally:
+            if updated_token:
+                request('/Sessions/Logout', 'POST', token=updated_token, device=updated_device, version=version)
 
     payload = {
         'UserId': user_id, 'AudioStreamIndex': 1, 'SubtitleStreamIndex': -1,

@@ -49,7 +49,7 @@ Keine festen alten `container_name`, `x-casaos.id` oder Konfigurationspfade
 uebernehmen. Medienordner koennen bei passenden Berechtigungen geteilt werden.
 
 Zum **Aktualisieren** dagegen die vorhandene CasaOS-App bearbeiten: Image
-`ghcr.io/461932-hub/jellyfin-native-security`, Tag `12.4-preview28`.
+`ghcr.io/461932-hub/jellyfin-native-security`, Tag `12.4-preview29`.
 
 Preview27 korrigiert die obere Leiste in der Handy-App einschliesslich
 der zusaetzlichen Zurueck-Taste. Profil und Werkzeuge bleiben in ihren
@@ -144,6 +144,11 @@ Die Bild-/Wiedergabeberechtigungen bleiben zeitlich und auf den jeweiligen
 Inhalt begrenzt; sie sind trotzdem Geheimnisse. Proxy-Logs ohne unmaskierte
 Abfrageparameter fuehren, wie in [PROXY-HINWEISE.txt](PROXY-HINWEISE.txt)
 beschrieben. Keinen Sicherheitsfilter abschalten, um einen Client zu reparieren.
+
+Die Cover-Anpassung unterstuetzt die Bildabfragen von Android TV 0.19.10,
+0.20.0 und 0.20.1. Die Erkennung erfolgt ueber den angemeldeten TV-Client.
+Nach einem Update die Jellyfin-App am Fire TV vollstaendig beenden und
+erneut oeffnen, damit sie neue Bildadressen vom Server abruft.
 
 ## Docker Compose ohne CasaOS
 

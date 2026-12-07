@@ -32,9 +32,13 @@ public sealed class NativeMediaSecurityTests
     private static readonly Guid ItemId = Guid.Parse("22222222222222222222222222222222");
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task ImageFilter_ProtectsEveryMovieCoverOnAFullPage(bool wrapped)
+    [InlineData(true, "0.19.10")]
+    [InlineData(false, "0.19.10")]
+    [InlineData(true, "0.20.0")]
+    [InlineData(false, "0.20.0")]
+    [InlineData(true, "0.20.1")]
+    [InlineData(false, "0.20.1")]
+    public async Task ImageFilter_ProtectsEveryMovieCoverOnAFullPage(bool wrapped, string version)
     {
         // The TV grid asks for 100 movies at a time. A large cast in each entry
         // must not consume the image grants needed for later movie covers.
@@ -61,7 +65,7 @@ public sealed class NativeMediaSecurityTests
         Claim[] claims =
         [
             new Claim("Jellyfin-Client", "Jellyfin Android TV"),
-            new Claim("Jellyfin-Version", "0.19.10"),
+            new Claim("Jellyfin-Version", version),
             new Claim("Jellyfin-DeviceId", Device),
             new Claim("Jellyfin-Token", NativeToken),
             new Claim("Jellyfin-UserId", UserId.ToString("N")),
@@ -114,6 +118,52 @@ public sealed class NativeMediaSecurityTests
             Assert.Equal(type, grant.Type);
             Assert.Equal(UserId, grant.UserId);
         }
+    }
+
+    [Theory]
+    [InlineData("unauthenticated")]
+    [InlineData("other-client")]
+    [InlineData("disabled")]
+    [InlineData("http-without-opt-in")]
+    [InlineData("other-device")]
+    [InlineData("missing-token")]
+    [InlineData("invalid-user")]
+    public async Task ImageFilter_AppUpdateDoesNotBypassAccessChecks(string scenario)
+    {
+        var movie = new BaseItemDto
+        {
+            Id = ItemId,
+            ImageTags = new Dictionary<ImageType, string> { [ImageType.Primary] = "original-poster" },
+        };
+        var result = new OkObjectResult(movie);
+        Claim[] claims =
+        [
+            new Claim("Jellyfin-Client", scenario == "other-client" ? "Other Client" : "Jellyfin Android TV"),
+            new Claim("Jellyfin-Version", "0.20.1"),
+            new Claim("Jellyfin-DeviceId", Device),
+            new Claim("Jellyfin-Token", scenario == "missing-token" ? string.Empty : NativeToken),
+            new Claim("Jellyfin-UserId", scenario == "invalid-user" ? Guid.Empty.ToString("N") : UserId.ToString("N")),
+        ];
+        var http = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, scenario == "unauthenticated" ? null : "test")),
+        };
+        http.Request.Scheme = "http";
+        var config = new SecureMediaOptions
+        {
+            EnableAndroidTvImageCompatibility = scenario != "disabled",
+            AllowInsecureHttpImages = scenario != "http-without-opt-in",
+            AndroidTvImageDeviceIds = scenario == "other-device" ? ["different-tv"] : [],
+        };
+        ActionDescriptor descriptor = new ControllerActionDescriptor { ControllerTypeInfo = typeof(ItemsController).GetTypeInfo() };
+        var action = new ActionContext(http, new RouteData(), descriptor);
+        var controller = new object();
+        var context = new ResultExecutingContext(action, [], result, controller);
+        var filter = new AndroidTvImageFilter(new ImageGrantProtector(new Clock()), Options.Create(new JsonOptions()), new Monitor(config));
+        await filter.OnResultExecutionAsync(context, () => Task.FromResult(new ResultExecutedContext(action, [], result, controller)));
+
+        Assert.Same(movie, result.Value);
+        Assert.Equal("original-poster", movie.ImageTags[ImageType.Primary]);
     }
 
     [Fact]

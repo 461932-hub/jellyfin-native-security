@@ -1,22 +1,26 @@
-Preview 28: Geschuetzte Cover in der Fire-TV-Filmliste
+Preview 29 behebt fehlende Cover mit Android TV 0.20.1
 
-Bei einer umfangreichen Filmliste konnten Metadaten und Besetzung den
-Durchlauf des Bildfilters fruehzeitig beenden. Spaetere Kacheln bekamen
-dann keine Bildberechtigung und der Server antwortete beim Laden mit 401.
-Die Filmseite lud den einzelnen Titel separat.
+Nach einem Update der Fire-TV-App auf 0.20.1 lieferte der Server keine
+geschuetzten Bildadressen mehr aus. Die bisherige Cover-Anpassung war durch
+einen festen Versionsvergleich auf die App-Version 0.19.10 begrenzt.
 
-Der Filter verarbeitet die Bilder aller Titel einer Listenseite vor den
-Bildern der Besetzung. Er durchlaeuft nur die vorgesehenen Bildfelder.
-Berechtigungen gelten weiterhin zehn Minuten fuer das jeweilige Bild.
-Bei einer HTTP-Verbindung im Heimnetz gilt die vorhandene Einstellung
-JELLYFIN_SecureMedia__AllowInsecureHttpImages.
+Die Cover-Anpassung erkennt jetzt den angemeldeten Android-TV-Client
+unabhaengig von seiner Versionsnummer. Die Bildabfragen von 0.19.10, 0.20.0
+und 0.20.1 verwenden das passende Format.
 
-Image: ghcr.io/461932-hub/jellyfin-native-security:12.4-preview28
-Update: Die bestehende CasaOS-App bearbeiten, Tag aendern und speichern.
-Anschliessend Jellyfin auf dem Fire TV vollstaendig schliessen und neu oeffnen.
+Jeder Bildabruf erfordert weiterhin eine gueltige Sitzung, aktuelle
+Bibliotheksrechte und die Berechtigung fuer das angeforderte Bild.
+Fuer HTTP im Heimnetz muss
+JELLYFIN_SecureMedia__AllowInsecureHttpImages=true gesetzt sein.
 
-Die Regressionstests pruefen 100 Filme pro Antwort mit umfangreicher
-Besetzung. Der Docker-Test prueft einen autorisierten Coverabruf und die
-Ablehnung ohne Bildberechtigung, fuer einen anderen Bildtyp, bei fehlenden
-Bibliotheksrechten und nach Abmeldung. Der Teststand nutzt synthetische
-Daten. Die Korrektur muss nach der Installation am Fire TV bestaetigt werden.
+Zum Aktualisieren die bestehende Jellyfin-App in CasaOS bearbeiten,
+den Image-Tag auf 12.4-preview29 setzen und speichern.
+Anschliessend die Jellyfin-App auf dem Fire TV vollstaendig beenden und
+erneut oeffnen.
+
+Image ghcr.io/461932-hub/jellyfin-native-security:12.4-preview29
+
+Die automatischen Pruefungen decken Filmlisten mit 100 Titeln fuer alle
+drei App-Versionen sowie verweigerte Zugriffe bei fehlender Anmeldung,
+fehlenden Bibliotheksrechten, falschem Bild und widerrufener Sitzung ab.
+Der Test am physischen Fire TV mit 0.20.1 steht nach der Installation aus.

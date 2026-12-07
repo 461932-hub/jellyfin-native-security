@@ -6,6 +6,11 @@ Bibliotheksbildzugriffe zusaetzlich im Server geprueft. Android TV 0.19.10
 erhaelt fuer unterstuetztes Direct Play eine begrenzte Wiedergabeberechtigung.
 Die normale Codec-/Containerauswahl bleibt erhalten.
 
+Geschuetzte Cover werden auch fuer Android TV 0.20.0 und 0.20.1 ausgegeben.
+Die Cover-Anpassung erkennt den angemeldeten TV-Client unabhaengig von seiner
+Versionsnummer. Bildberechtigungen gelten fuer ein bestimmtes Bild und werden
+bei jedem Abruf gegen die aktuelle Sitzung und die Bibliotheksrechte geprueft.
+
 Es handelt sich um einen **Testkandidaten**, nicht um eine offizielle
 Jellyfin-Veroeffentlichung. Vollstaendige Quellen und die urspruengliche Lizenz
 liegen unter `server/`; `SOURCE-PATCH.diff` zeigt die Aenderungen gegen
@@ -21,7 +26,7 @@ werden beim Aktualisieren bewusst weiterverwendet und nicht zurueckgesetzt.
 
 Die Schritt-fuer-Schritt-Anleitung steht in [INSTALLATION.md](INSTALLATION.md).
 Das oeffentlich lesbare Image lautet
-`ghcr.io/461932-hub/jellyfin-native-security:12.4-preview28` (Linux/amd64).
+`ghcr.io/461932-hub/jellyfin-native-security:12.4-preview29` (Linux/amd64).
 Es ist ein Community-Testkandidat mit Cinema-Design und den bereits geprueften
 zusaetzlichen Anmelde-/Bibliothekspruefungen, keine offizielle Jellyfin-Ausgabe.
 
@@ -254,7 +259,7 @@ vorhandene TV-Direct-Play-Pfad wird nicht umgestellt.
 ## Build und Nachweise
 
 ```sh
-docker build --platform linux/amd64 -t jellyfin-native-security:12.4-preview28 .
+docker build --platform linux/amd64 -t jellyfin-native-security:12.4-preview29 .
 ```
 
 Der Build prueft die Quellpruefsummen, kompiliert die Linux-x64-Laufzeit und
