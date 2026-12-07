@@ -148,9 +148,9 @@ try:
                                                   'VideoCodec': 'h264', 'AudioCodec': 'aac'}],
                           'TranscodingProfiles': [], 'CodecProfiles': [], 'SubtitleProfiles': []}}
 
-    def negotiate(device):
+    def negotiate(device, version='0.19.10'):
         info = api('/Items/' + item_id + '/PlaybackInfo', 'POST', payload,
-                   token=token, device=device, expected=200)
+                   token=token, device=device, version=version, expected=200)
         source = info['MediaSources'][0]
         assert source['SupportsDirectPlay'] and source['IsRemote']
         url = source['Path']
@@ -166,6 +166,20 @@ try:
     status, data = request('', full_url=user_url, expected=206)
     assert len(data) == 64
     passed('Direct Play preserves user-specific DeviceId although login token stores the original DeviceId')
+
+    for version in ('0.20.0', '0.20.1'):
+        updated_info, updated_source, updated_url = negotiate(USER_DEVICE, version=version)
+        _, updated_bytes = request('', full_url=updated_url, expected=206)
+        assert len(updated_bytes) == 64
+        updated_report = {
+            'ItemId': item_id, 'MediaSourceId': updated_source['Id'], 'PlaySessionId': updated_info['PlaySessionId'],
+            'PositionTicks': 10000000, 'PlayMethod': 'DirectPlay', 'CanSeek': True}
+        request('/Sessions/Playing', 'POST', updated_report, token=token, device=USER_DEVICE, version=version, expected=204)
+        request('/Sessions/Playing/Progress', 'POST', updated_report, token=token, device=USER_DEVICE, version=version, expected=204)
+        request('', full_url=updated_url, expected=206)
+        request('/Sessions/Playing/Stopped', 'POST', updated_report, token=token, device=USER_DEVICE, version=version, expected=204)
+        request('', full_url=updated_url, expected=401)
+        passed('Android TV ' + version + ' Direct Play, authenticated progress and stop use the same scoped source')
     request('', full_url=user_url.replace('Static=true', 'Static=false'), expected=401)
     request('', full_url=user_url.replace(source['Id'], 'different-source'), expected=401)
     passed('Changed-device grant still refuses conversion and a foreign source')

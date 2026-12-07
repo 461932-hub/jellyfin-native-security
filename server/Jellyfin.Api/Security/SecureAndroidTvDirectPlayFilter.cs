@@ -19,7 +19,7 @@ namespace Jellyfin.Api.Security;
 
 /// <summary>
 /// Keep native negotiation intact. An already supported Direct Play source gets
-/// a single-resource capability for the legacy TV client, not a session token.
+/// a single-resource capability for the authenticated TV client.
 /// </summary>
 internal sealed class SecureAndroidTvDirectPlayFilter(SecurePlaybackGrantStore grants,
     IOptionsMonitor<SecureMediaOptions> options, ILibraryManager library) : IAsyncResultFilter, IAsyncActionFilter
@@ -40,7 +40,6 @@ internal sealed class SecureAndroidTvDirectPlayFilter(SecurePlaybackGrantStore g
             || !Guid.TryParse(user.FindFirst("Jellyfin-UserId")?.Value, out var userId) || userId.Equals(Guid.Empty)
             || !(string.Equals(client, "Jellyfin Android TV", StringComparison.OrdinalIgnoreCase)
                 || string.Equals(client, "Jellyfin for Android TV", StringComparison.OrdinalIgnoreCase))
-            || user.FindFirst("Jellyfin-Version")?.Value != "0.19.10"
             || user.FindFirst("Jellyfin-Token")?.Value is not { Length: > 0 } token
             || string.IsNullOrEmpty(device)
             || (configuration.AndroidTvDeviceIds.Length > 0

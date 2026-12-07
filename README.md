@@ -2,7 +2,7 @@
 
 Dieser eigene Testfork baut auf dem offiziellen Jellyfin-Tag **v12.4** auf.
 Anmeldung und aktuelle Bibliotheksrechte werden fuer direkte Medien- und
-Bibliotheksbildzugriffe zusaetzlich im Server geprueft. Android TV 0.19.10
+Bibliotheksbildzugriffe zusaetzlich im Server geprueft. Android TV
 erhaelt fuer unterstuetztes Direct Play eine begrenzte Wiedergabeberechtigung.
 Die normale Codec-/Containerauswahl bleibt erhalten.
 
@@ -26,7 +26,7 @@ werden beim Aktualisieren bewusst weiterverwendet und nicht zurueckgesetzt.
 
 Die Schritt-fuer-Schritt-Anleitung steht in [INSTALLATION.md](INSTALLATION.md).
 Das oeffentlich lesbare Image lautet
-`ghcr.io/461932-hub/jellyfin-native-security:12.4-preview29` (Linux/amd64).
+`ghcr.io/461932-hub/jellyfin-native-security:12.4-preview30` (Linux/amd64).
 Es ist ein Community-Testkandidat mit Cinema-Design und den bereits geprueften
 zusaetzlichen Anmelde-/Bibliothekspruefungen, keine offizielle Jellyfin-Ausgabe.
 
@@ -68,7 +68,7 @@ konfigurierten Benutzer-ID, nicht als root; LinuxServer-spezifische Root-Install
 skripte sind damit nicht automatisch kompatibel. Die Cinema-Dateien sind bereits
 im Image enthalten und brauchen keinen solchen Installationshook.
 
-Fuer Android TV 0.19.10 bleibt der bereits vorhandene begrenzte Direct-Play-Pfad
+Fuer Android TV ist der begrenzte Direct-Play-Pfad
 erhalten. Seine vertrauenswuerdige Wiedergabe-Basisadresse muss der Betreiber
 selbst setzen. Die oeffentliche Vorlage aktiviert keine unverschluesselten
 TV-Ausnahmen. Das betrifft insbesondere alte Clients, die Bilder/Direct Play
@@ -259,7 +259,7 @@ vorhandene TV-Direct-Play-Pfad wird nicht umgestellt.
 ## Build und Nachweise
 
 ```sh
-docker build --platform linux/amd64 -t jellyfin-native-security:12.4-preview29 .
+docker build --platform linux/amd64 -t jellyfin-native-security:12.4-preview30 .
 ```
 
 Der Build prueft die Quellpruefsummen, kompiliert die Linux-x64-Laufzeit und

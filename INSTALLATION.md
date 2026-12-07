@@ -49,7 +49,7 @@ Keine festen alten `container_name`, `x-casaos.id` oder Konfigurationspfade
 uebernehmen. Medienordner koennen bei passenden Berechtigungen geteilt werden.
 
 Zum **Aktualisieren** dagegen die vorhandene CasaOS-App bearbeiten: Image
-`ghcr.io/461932-hub/jellyfin-native-security`, Tag `12.4-preview29`.
+`ghcr.io/461932-hub/jellyfin-native-security`, Tag `12.4-preview30`.
 
 Preview27 korrigiert die obere Leiste in der Handy-App einschliesslich
 der zusaetzlichen Zurueck-Taste. Profil und Werkzeuge bleiben in ihren
@@ -122,7 +122,7 @@ Anmelde- und Bibliothekspruefungen bleiben unabhaengig von den folgenden
 Kompatibilitaetsoptionen aktiv. Die oeffentlichen Vorlagen enthalten keine
 Server-IP und erlauben nicht automatisch unverschluesselte TV-Berechtigungen.
 
-Fuer den begrenzten Direct-Play-Pfad von **Android TV 0.19.10** unter CasaOS
+Fuer den begrenzten Direct-Play-Pfad von **Android TV 0.19.10, 0.20.0 und 0.20.1** unter CasaOS
 `JELLYFIN_SecureMedia__PlaybackBaseUrl` auf die eigene vollstaendige,
 vertrauenswuerdige HTTPS-Adresse mit Port und optionalem Basispfad setzen.
 Beispiel: `https://media.example.org/jellyfin`. Anfrage-Host oder beliebige

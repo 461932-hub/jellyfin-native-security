@@ -8,9 +8,11 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using Jellyfin.Api.Controllers;
 using Jellyfin.Api.Security;
+using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Dto;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
+using MediaBrowser.Model.Session;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
@@ -18,6 +20,7 @@ using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
+using Moq;
 using Xunit;
 
 namespace Jellyfin.Api.Tests.Security;
@@ -164,6 +167,59 @@ public sealed class NativeMediaSecurityTests
 
         Assert.Same(movie, result.Value);
         Assert.Equal("original-poster", movie.ImageTags[ImageType.Primary]);
+    }
+
+    [Theory]
+    [InlineData("0.19.10")]
+    [InlineData("0.20.0")]
+    [InlineData("0.20.1")]
+    public async Task PlaybackFilter_AuthenticatedProgressKeepsPlaybackAliveBeyondTenMinutes(string version)
+    {
+        var clock = new Clock();
+        var store = new SecurePlaybackGrantStore(clock);
+        var handle = store.Create(UserId, ItemId, Source, Session, Device, NativeToken, false);
+        Claim[] claims =
+        [
+            new Claim("Jellyfin-Client", "Jellyfin Android TV"),
+            new Claim("Jellyfin-Version", version),
+            new Claim("Jellyfin-DeviceId", Device),
+            new Claim("Jellyfin-Token", NativeToken),
+            new Claim("Jellyfin-UserId", UserId.ToString("N")),
+        ];
+        var http = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")),
+        };
+        ActionDescriptor descriptor = new ControllerActionDescriptor
+        {
+            ControllerTypeInfo = typeof(PlaystateController).GetTypeInfo(),
+            ControllerName = "Playstate",
+            ActionName = "ReportPlaybackProgress",
+        };
+        var action = new ActionContext(http, new RouteData(), descriptor);
+        var progress = new PlaybackProgressInfo
+        {
+            ItemId = ItemId,
+            MediaSourceId = Source,
+            PlaySessionId = Session,
+        };
+        var arguments = new Dictionary<string, object?> { ["playbackProgressInfo"] = progress };
+        var controller = new object();
+        var context = new ActionExecutingContext(action, [], arguments, controller);
+        var filter = new SecureAndroidTvDirectPlayFilter(store, new Monitor(new SecureMediaOptions()), Mock.Of<ILibraryManager>());
+        for (var report = 0; report < 20; report++)
+        {
+            clock.Advance(TimeSpan.FromMinutes(3));
+            progress.PositionTicks = TimeSpan.FromMinutes((report + 1) * 3).Ticks;
+            await filter.OnActionExecutionAsync(context, () => Task.FromResult(new ActionExecutedContext(action, [], controller)
+            {
+                Result = new NoContentResult(),
+            }));
+            Assert.True(store.TryRead(handle, out _));
+        }
+
+        clock.Advance(TimeSpan.FromMinutes(10));
+        Assert.False(store.TryRead(handle, out _));
     }
 
     [Fact]
